@@ -8,7 +8,6 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
-from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
@@ -19,18 +18,11 @@ CLASSIFIERS: dict[str, type[ClassifierMixin]] = {
     "naive_bayes": MultinomialNB,
     "linear_svm": LinearSVC,
     "random_forest": RandomForestClassifier,
-    "mlp": MLPClassifier,
 }
 DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
     "naive_bayes": {},
     "linear_svm": {"random_state": SEED},
     "random_forest": {"n_estimators": 300, "n_jobs": -1, "random_state": SEED},
-    "mlp": {
-        "hidden_layer_sizes": (256,),
-        "early_stopping": True,
-        "max_iter": 100,
-        "random_state": SEED,
-    },
 }
 
 

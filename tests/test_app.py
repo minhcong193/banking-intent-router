@@ -2,10 +2,10 @@
 
 import pytest
 
-from banking_router.config import MODEL_PATH, REPORT_DIR, ROOT
+from banking_router.config import DEMO_PATH, ROOT
 
 pytestmark = pytest.mark.skipif(
-    not MODEL_PATH.exists() or not (REPORT_DIR / "threshold_curve_test.csv").exists(),
+    not DEMO_PATH.exists(),
     reason="Cần chạy `python -m banking_router.experiments` trước",
 )
 
@@ -20,6 +20,15 @@ def app():
 def test_app_starts_without_query(app):
     assert not app.exception
     assert app.title[0].value.startswith("Điều phối")
+    assert len(app.dataframe) == 2
+
+
+def test_select_random_forest_and_predict(app):
+    app.selectbox[0].select("random_forest").run()
+    app.text_input(key="query").input("I lost my card").run()
+    assert not app.exception
+    assert any("random_forest" in item.value for item in app.caption)
+    assert app.success or app.warning
 
 
 def test_clear_question_is_routed_to_card_agent(app):

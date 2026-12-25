@@ -5,12 +5,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 MAX_TEXT_LENGTH = 500
+ModelId = Literal["naive_bayes", "linear_svm", "random_forest"]
 
 
 class RouteRequest(BaseModel):
     text: str = Field(description="Câu hỏi tiếng Anh của khách hàng", max_length=MAX_TEXT_LENGTH)
+    model: ModelId | None = None
     threshold: float | None = Field(
-        default=None, ge=0.0, le=1.0, description="Bỏ trống để dùng ngưỡng đã chọn (0,48)"
+        default=None, ge=0.0, le=1.0, description="Bỏ trống để dùng ngưỡng của mô hình"
     )
 
     @field_validator("text")
@@ -44,6 +46,18 @@ class Health(BaseModel):
     default_threshold: float
     n_intents: int
     n_agents: int
+
+
+class TrainingStatus(BaseModel):
+    state: Literal["loading", "training", "ready", "error"]
+    message: str
+
+
+class ModelOption(BaseModel):
+    id: ModelId
+    name: str
+    threshold: float
+    config: str
 
 
 class CurvePoint(BaseModel):

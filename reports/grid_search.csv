@@ -19,5 +19,11 @@ E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=3.0) | từ đơn + cụm 2 từ,
 E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=0.3) | từ đơn + cụm 2 từ, giữ từ dừng",0.8834110592938041,0.882981655731917
 E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=1.0) | từ đơn + cụm 2 từ, giữ từ dừng",0.8914057295136576,0.8927767929262925
 E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=3.0) | từ đơn + cụm 2 từ, giữ từ dừng",0.8860759493670886,0.88629749315503
-E3 Random Forest,"random_forest() | từ đơn, giữ từ dừng",0.8587608261159227,0.8587650920480545
-E3 MLP,"mlp() | từ đơn, giữ từ dừng",0.8907395069953364,0.8899212981172892
+E3 Random Forest,"random_forest(n_estimators=100, min_samples_leaf=1) | từ đơn, giữ từ dừng",0.8534310459693538,0.8545810946793644
+E3 Random Forest,"random_forest(n_estimators=100, min_samples_leaf=2) | từ đơn, giữ từ dừng",0.8227848101265823,0.8215852328042238
+E3 Random Forest,"random_forest(n_estimators=300, min_samples_leaf=1) | từ đơn, giữ từ dừng",0.8587608261159227,0.8587650920480545
+E3 Random Forest,"random_forest(n_estimators=300, min_samples_leaf=2) | từ đơn, giữ từ dừng",0.8294470353097935,0.8264064149777507
+E3 Random Forest,"random_forest(n_estimators=100, min_samples_leaf=1) | từ đơn, bỏ từ dừng",0.8421052631578947,0.8395057388930132
+E3 Random Forest,"random_forest(n_estimators=100, min_samples_leaf=2) | từ đơn, bỏ từ dừng",0.7881412391738841,0.7807325762859351
+E3 Random Forest,"random_forest(n_estimators=300, min_samples_leaf=1) | từ đơn, bỏ từ dừng",0.8414390406395736,0.8396894433648773
+E3 Random Forest,"random_forest(n_estimators=300, min_samples_leaf=2) | từ đơn, bỏ từ dừng",0.7908061292471685,0.7848559925593105

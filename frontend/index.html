@@ -16,7 +16,40 @@
   <main>
     <p id="error" class="error" role="alert" hidden></p>
 
-    <section class="grid">
+    <section class="panel" aria-labelledby="experiments-title">
+      <div class="threshold-head">
+        <h2 id="experiments-title">Kết quả thực nghiệm</h2>
+        <button id="retrain" class="ghost" type="button" disabled>Huấn luyện lại</button>
+      </div>
+      <p id="training-status" role="status">Đang kiểm tra kết quả huấn luyện…</p>
+      <button id="retry-training" class="ghost" type="button" hidden>Thử lại</button>
+      <div id="results" hidden>
+        <div class="table-wrap"><table class="log">
+          <caption>Cấu hình tốt nhất của từng phép thử trước khi hiệu chỉnh xác suất</caption>
+          <thead><tr><th>Phép thử</th><th>Cấu hình</th><th>Accuracy (val)</th><th>Macro-F1 (val)</th><th>Accuracy (test)</th><th>Macro-F1 (test)</th><th>ms/câu</th></tr></thead>
+          <tbody id="comparison"></tbody>
+        </table></div>
+        <details><summary>Tất cả cấu hình trên validation</summary>
+          <div class="table-wrap"><table class="log">
+            <thead><tr><th>Phép thử</th><th>Cấu hình</th><th>Accuracy</th><th>Macro-F1</th></tr></thead>
+            <tbody id="grid-results"></tbody>
+          </table></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel" id="settings" hidden>
+      <h2>Cấu hình dự đoán</h2>
+      <div class="threshold-head">
+        <label>Mô hình <select id="model"></select></label>
+        <label class="slider">Ngưỡng tin cậy <output id="threshold-value" for="threshold">–</output>
+          <input id="threshold" type="range" min="0" max="0.99" step="0.01">
+        </label>
+        <button id="reset-threshold" type="button" class="ghost">Về ngưỡng của mô hình</button>
+      </div>
+    </section>
+
+    <section class="grid" id="prediction" hidden>
       <div class="panel">
         <h2>Câu hỏi của khách hàng</h2>
         <form id="ask-form" class="ask">
@@ -35,29 +68,10 @@
       </div>
     </section>
 
-    <section class="panel">
-      <div class="threshold-head">
-        <h2>Ảnh hưởng của ngưỡng trên tập test</h2>
-        <label class="slider">
-          Ngưỡng tin cậy <output id="threshold-value">0,48</output>
-          <input id="threshold" type="range" min="0" max="0.99" step="0.01" value="0.48">
-        </label>
-        <button id="reset-threshold" type="button" class="ghost">Về ngưỡng đã chọn</button>
-      </div>
-      <div class="metrics">
-        <div class="metric"><span>Tỷ lệ chuyển sai</span><b id="m-misroute">–</b><small id="m-misroute-delta"></small></div>
-        <div class="metric"><span>Tỷ lệ hỏi lại</span><b id="m-clarify">–</b><small id="m-clarify-delta"></small></div>
-      </div>
-      <div class="charts">
-        <figure><figcaption>Tỷ lệ chuyển sai theo ngưỡng</figcaption><svg id="chart-misroute" viewBox="0 0 520 240" role="img" aria-label="Tỷ lệ chuyển sai theo ngưỡng"></svg></figure>
-        <figure><figcaption>Tỷ lệ hỏi lại theo ngưỡng</figcaption><svg id="chart-clarify" viewBox="0 0 520 240" role="img" aria-label="Tỷ lệ hỏi lại theo ngưỡng"></svg></figure>
-      </div>
-    </section>
-
-    <section class="panel">
+    <section class="panel" id="history" hidden>
       <h2>Nhật ký điều phối</h2>
       <table class="log">
-        <thead><tr><th>Giờ</th><th>Câu hỏi</th><th>Quyết định</th><th>Ý định cao nhất</th><th>Độ tin cậy</th><th>Ngưỡng</th></tr></thead>
+        <thead><tr><th>Giờ</th><th>Mô hình</th><th>Câu hỏi</th><th>Quyết định</th><th>Ý định cao nhất</th><th>Độ tin cậy</th><th>Ngưỡng</th></tr></thead>
         <tbody id="log"></tbody>
       </table>
     </section>

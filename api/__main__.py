@@ -1,25 +1,13 @@
 """Chạy demo bằng một lệnh: python -m api [--port 8000] [--no-browser].
 
-Nếu chưa có mô hình, chương trình huấn luyện trước (khoảng 1 phút trên CPU).
+Giao diện hiển thị tiến độ khi backend cần huấn luyện.
 """
 
 import argparse
-import logging
 import threading
 import webbrowser
 
 import uvicorn
-
-from banking_router import experiments
-from banking_router.config import MODEL_PATH
-
-
-def ensure_model() -> None:
-    if MODEL_PATH.exists():
-        return
-    print("Chưa có mô hình, đang huấn luyện (khoảng 1 phút)...")
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-    experiments.main()
 
 
 def main() -> None:
@@ -29,7 +17,6 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="không tự mở trình duyệt")
     args = parser.parse_args()
 
-    ensure_model()
     url = (
         f"http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{args.port}"
     )

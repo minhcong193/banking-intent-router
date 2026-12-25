@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 ROUTING_MAP_PATH = ROOT / "data" / "routing_map.csv"
 MODEL_PATH = ROOT / "models" / "router.joblib"
+DEMO_PATH = ROOT / "models" / "demo.joblib"
 REPORT_DIR = ROOT / "reports"
 FIGURE_DIR = REPORT_DIR / "figures"
 

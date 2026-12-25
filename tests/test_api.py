@@ -1,3 +1,7 @@
+from pathlib import Path
+from threading import Event
+from time import monotonic, sleep
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from api.main import create_app
 from api.service import DemoService
+from banking_router.demo import MODEL_NAMES, DemoBundle, load_or_train
 from banking_router.routing import IntentRouter
 
 ROUTING_MAP = pd.DataFrame(
@@ -39,11 +44,92 @@ class KeywordModel:
 
 
 @pytest.fixture
-def client():
-    router = IntentRouter(KeywordModel(), ROUTING_MAP, threshold=0.5, metadata={"config": "fake"})
-    service = DemoService(router=router, routing_map=router.routing_map, curve=CURVE)
-    with TestClient(create_app(lambda: service)) as test_client:
+def bundle():
+    routers = {
+        key: IntentRouter(KeywordModel(), ROUTING_MAP, threshold, {"config": "fake"})
+        for key, threshold in zip(MODEL_NAMES, [0.9, 0.5, 0.3], strict=True)
+    }
+    scores = pd.DataFrame([{"experiment": "E1", "config": "fake"}])
+    return DemoBundle(routers, "linear_svm", scores, scores, CURVE)
+
+
+def wait_for_state(client, state):
+    deadline = monotonic() + 5
+    while client.get("/api/training").json()["state"] != state:
+        assert monotonic() < deadline
+        sleep(0.01)
+
+
+@pytest.fixture
+def client(bundle):
+    with TestClient(create_app(lambda progress: DemoService(bundle))) as test_client:
+        wait_for_state(test_client, "ready")
         yield test_client
+
+
+def test_selection_uses_requested_model_and_its_threshold(client):
+    experiments = client.get("/api/experiments").json()
+    assert {m["id"] for m in experiments["models"]} == MODEL_NAMES.keys()
+    assert experiments["comparison"] and experiments["grid"]
+    for model, threshold in [("naive_bayes", 0.9), ("linear_svm", 0.5), ("random_forest", 0.3)]:
+        body = client.post("/api/route", json={"text": "card", "model": model}).json()
+        assert body["threshold"] == threshold
+    assert client.post("/api/route", json={"text": "card", "model": "unknown"}).status_code == 422
+
+
+def test_training_error_and_retry(bundle):
+    release = Event()
+    calls = []
+
+    def load(progress):
+        calls.append(1)
+        if len(calls) == 1:
+            progress("Đang huấn luyện")
+            assert release.wait(timeout=5)
+            raise ValueError("Thiếu dữ liệu")
+        return DemoService(bundle)
+
+    with TestClient(create_app(load)) as client:
+        wait_for_state(client, "training")
+        assert client.post("/api/training").json()["state"] == "training"
+        assert client.get("/api/experiments").status_code == 503
+        release.set()
+        wait_for_state(client, "error")
+        client.post("/api/training")
+        wait_for_state(client, "ready")
+        assert len(calls) == 2
+
+
+def test_partial_or_missing_bundle_is_trained_once(tmp_path, bundle, monkeypatch):
+    calls = []
+
+    def train(progress, *, refresh_reports):
+        calls.append(1)
+        return bundle
+
+    monkeypatch.setattr("banking_router.experiments.train_demo", train)
+    path = tmp_path / "demo.joblib"
+    for attempt in range(2):
+        if attempt:
+            path.write_bytes(b"incomplete")
+        assert load_or_train(lambda _: None, path).default_model == "linear_svm"
+        assert load_or_train(lambda _: None, path).routers.keys() == MODEL_NAMES.keys()
+        assert len(calls) == attempt + 1
+
+
+def test_unreadable_bundle_reports_permission_error_before_training(tmp_path, monkeypatch):
+    path = tmp_path / "demo.joblib"
+    path.touch()
+    original_open = Path.open
+
+    def open_file(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError("Access denied")
+        return original_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_file)
+    with pytest.raises(PermissionError, match="quyền đọc"):
+        load_or_train(lambda _: pytest.fail("Đã chuyển sang huấn luyện"), path)
 
 
 def test_health_reports_model_and_default_threshold(client):
@@ -103,3 +189,13 @@ def test_examples_and_frontend_are_served(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "Điều phối yêu cầu khách hàng" in page.text
+
+
+@pytest.mark.parametrize("path", ["/", "/app.js", "/styles.css"])
+def test_browser_revalidates_frontend_files(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+    cached = client.get(path, headers={"If-None-Match": response.headers["etag"]})
+    assert cached.status_code == 304
+    assert cached.headers["cache-control"] == "no-cache"

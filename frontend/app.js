@@ -1,4 +1,4 @@
-// Frontend demo: gọi backend /api, hiển thị quyết định điều phối và đánh đổi theo ngưỡng.
+// Frontend demo: gọi backend /api, hiển thị quyết định điều phối và kết quả thực nghiệm.
 // Mở file trực tiếp (file://) thì gọi backend ở localhost:8000; có thể đổi bằng ?api=<địa chỉ>.
 
 const API_BASE =
@@ -7,13 +7,12 @@ const API_BASE =
 const LOG_SIZE = 8;
 
 const $ = (id) => document.getElementById(id);
-const state = { defaultThreshold: 0.48, threshold: 0.48, curve: null, lastText: "", pending: null };
+const state = { models: [], model: null, threshold: null, requestId: 0, lastText: "", pending: null };
 
 // ---------------------------------------------------------------- tiện ích
 
 const pct = (x, digits = 1) => `${(x * 100).toFixed(digits).replace(".", ",")}%`;
 const num = (x, digits = 2) => x.toFixed(digits).replace(".", ",");
-const count = (n) => n.toLocaleString("vi-VN");
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -23,13 +22,6 @@ function el(tag, attrs = {}, ...children) {
     else node.setAttribute(key, value);
   }
   node.append(...children); // chuỗi được thêm dưới dạng văn bản, không phải HTML
-  return node;
-}
-
-function svgEl(tag, attrs = {}, text = "") {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  if (text) node.textContent = text;
   return node;
 }
 
@@ -119,6 +111,7 @@ function addLog(text, result) {
     "tr",
     {},
     el("td", {}, time),
+    el("td", {}, state.model.name),
     el("td", {}, text),
     el("td", {}, tag),
     el("td", {}, result.best.intent_vi),
@@ -130,14 +123,17 @@ function addLog(text, result) {
 }
 
 async function route(text, { newTurn }) {
+  clearTimeout(state.pending);
   showError("");
   const button = $("ask-form").querySelector("button");
+  const id = ++state.requestId;
   button.disabled = true;
   try {
     const result = await api("/api/route", {
       method: "POST",
-      body: JSON.stringify({ text, threshold: state.threshold }),
+      body: JSON.stringify({ text, model: state.model.id, threshold: state.threshold }),
     });
+    if (id !== state.requestId) return;
     state.lastText = text;
     renderDecision(result);
     if (newTurn) {
@@ -146,95 +142,90 @@ async function route(text, { newTurn }) {
       addLog(text, result);
     }
   } catch (error) {
-    showError(`Không gọi được backend: ${error.message}`);
+    if (id === state.requestId) showError(`Không gọi được backend: ${error.message}`);
   } finally {
-    button.disabled = false;
+    if (id === state.requestId) button.disabled = false;
   }
-}
-
-// ---------------------------------------------------------------- đánh đổi theo ngưỡng
-
-function pointAt(threshold) {
-  return state.curve.points.reduce((best, p) =>
-    Math.abs(p.threshold - threshold) < Math.abs(best.threshold - threshold) ? p : best,
-  );
-}
-
-function drawChart(svg, key, maxValue) {
-  const W = 520, H = 240, left = 48, right = 16, top = 12, bottom = 36;
-  const x = (t) => left + (t / 0.99) * (W - left - right);
-  const y = (v) => top + (1 - v / maxValue) * (H - top - bottom);
-  const nodes = [];
-  for (let i = 0; i <= 4; i++) {
-    const v = (maxValue * i) / 4;
-    nodes.push(svgEl("line", { class: "grid-line", x1: left, x2: W - right, y1: y(v), y2: y(v) }));
-    nodes.push(svgEl("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, pct(v, 0)));
-  }
-  for (const t of [0, 0.2, 0.4, 0.6, 0.8]) {
-    nodes.push(svgEl("text", { x: x(t), y: H - bottom + 18, "text-anchor": "middle" }, num(t, 1)));
-  }
-  nodes.push(svgEl("text", { x: (left + W - right) / 2, y: H - 4, "text-anchor": "middle" }, "Ngưỡng tin cậy"));
-  const path = state.curve.points.map((p, i) => `${i ? "L" : "M"}${x(p.threshold)},${y(p[key])}`).join("");
-  nodes.push(svgEl("path", { class: "curve", d: path }));
-  const current = pointAt(state.threshold);
-  nodes.push(svgEl("line", { class: "marker", x1: x(current.threshold), x2: x(current.threshold), y1: top, y2: H - bottom }));
-  nodes.push(svgEl("circle", { class: "dot", cx: x(current.threshold), cy: y(current[key]), r: 5 }));
-  svg.replaceChildren(...nodes);
-}
-
-function renderThreshold() {
-  $("threshold-value").textContent = num(state.threshold);
-  if (!state.curve) return;
-  const always = state.curve.points[0];
-  const current = pointAt(state.threshold);
-  const deltaPoints = (current.misroute_rate - always.misroute_rate) * 100;
-  $("m-misroute").textContent = pct(current.misroute_rate, 2);
-  $("m-misroute-delta").textContent =
-    `${count(current.n_misrouted)} / ${count(current.n_routed)} câu được chuyển · ${deltaPoints >= 0 ? "+" : ""}${num(deltaPoints)} điểm % so với luôn chuyển (${pct(always.misroute_rate, 2)})`;
-  $("m-clarify").textContent = pct(current.clarify_rate);
-  $("m-clarify-delta").textContent = `${count(current.n_clarify)} / ${count(state.curve.n_total)} khách phải trả lời thêm`;
-  drawChart($("chart-misroute"), "misroute_rate", 0.04);
-  drawChart($("chart-clarify"), "clarify_rate", 1);
 }
 
 function setThreshold(value) {
-  state.threshold = Math.round(value * 100) / 100;
-  $("threshold").value = state.threshold;
-  renderThreshold();
-  clearTimeout(state.pending); // gọi lại câu gần nhất sau khi người dùng ngừng kéo
+  state.threshold = Number(value);
+  $("threshold").value = value;
+  $("threshold-value").textContent = num(state.threshold);
+  clearTimeout(state.pending);
   if (state.lastText) state.pending = setTimeout(() => route(state.lastText, { newTurn: false }), 150);
 }
 
-// ---------------------------------------------------------------- khởi động
+function selectModel(id) {
+  ++state.requestId;
+  $("ask-form").querySelector("button").disabled = false;
+  state.model = state.models.find((m) => m.id === id);
+  $("model").value = id;
+  $("candidates").replaceChildren();
+  $("decision").className = "decision empty";
+  $("decision").textContent = state.lastText ? "Đang dự đoán…" : "Gửi một câu hỏi để xem quyết định điều phối.";
+  setThreshold(state.model.threshold);
+}
 
-async function init() {
-  $("ask-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const text = $("query").value.trim();
-    if (text) route(text, { newTurn: true });
-  });
-  $("threshold").addEventListener("input", (event) => setThreshold(Number(event.target.value)));
-  $("reset-threshold").addEventListener("click", () => setThreshold(state.defaultThreshold));
+function fillTable(id, rows) {
+  $(id).replaceChildren(...rows.map((cells) => el("tr", {}, ...cells.map((v) => el("td", {}, v)))));
+}
 
+async function loadResults() {
+  const [data, examples] = await Promise.all([api("/api/experiments"), api("/api/examples")]);
+  state.models = data.models;
+  $("model").replaceChildren(...data.models.map((m) => el("option", { value: m.id }, m.name)));
+  selectModel(state.model?.id ?? data.default_model);
+  fillTable("comparison", data.comparison.map((r) => [r.experiment, r.config, pct(r.val_accuracy, 2),
+    pct(r.val_macro_f1, 2), pct(r.test_accuracy, 2), pct(r.test_macro_f1, 2), num(r.latency_ms)]));
+  fillTable("grid-results", data.grid.map((r) => [r.experiment, r.config, pct(r.accuracy, 2), pct(r.macro_f1, 2)]));
+  $("examples").replaceChildren();
+  for (const example of examples) {
+    const fill = () => {
+      $("query").value = example.text;
+      route(example.text, { newTurn: true });
+    };
+    $("examples").append(el("button", { class: "chip", type: "button", onclick: fill }, example.text, el("small", {}, example.label)));
+  }
+  for (const id of ["results", "settings", "prediction", "history"]) $(id).hidden = false;
+  $("api-status").textContent = "Backend sẵn sàng";
+  $("api-status").className = "status ok";
+}
+
+async function checkTraining(action = "status") {
+  $("retry-training").hidden = true;
+  $("retrain").disabled = true;
+  showError("");
   try {
-    const [health, curve, examples] = await Promise.all([api("/api/health"), api("/api/curve"), api("/api/examples")]);
-    $("api-status").textContent = `Backend sẵn sàng · ${health.model} · ${health.n_intents} ý định, ${health.n_agents} trợ lý`;
-    $("api-status").className = "status ok";
-    state.defaultThreshold = health.default_threshold;
-    state.curve = curve;
-    for (const example of examples) {
-      const fill = () => {
-        $("query").value = example.text;
-        route(example.text, { newTurn: true });
-      };
-      $("examples").append(el("button", { class: "chip", type: "button", onclick: fill }, example.text, el("small", {}, example.label)));
+    const path = action === "retrain" ? "/api/experiments" : "/api/training";
+    const status = await api(path, { method: action === "status" ? "GET" : "POST", cache: "no-store" });
+    $("training-status").textContent = status.message;
+    if (status.state === "ready") {
+      await loadResults();
+      $("retrain").disabled = false;
+    } else if (status.state === "error") {
+      $("api-status").textContent = "Huấn luyện gặp lỗi";
+      $("retry-training").hidden = false;
+    } else {
+      $("api-status").textContent = "Đang chuẩn bị mô hình";
+      setTimeout(() => checkTraining(), 1500);
     }
-    setThreshold(health.default_threshold);
   } catch (error) {
-    $("api-status").textContent = "Không kết nối được backend";
+    $("api-status").textContent = "Lỗi kết nối";
     $("api-status").className = "status down";
-    showError(`Không kết nối được backend (${error.message}). Hãy chạy: python -m api`);
+    showError(error.message);
+    $("retry-training").hidden = false;
   }
 }
 
-init();
+$("ask-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("query").value.trim();
+  if (text) route(text, { newTurn: true });
+});
+$("model").addEventListener("change", (event) => selectModel(event.target.value));
+$("threshold").addEventListener("input", (event) => setThreshold(event.target.value));
+$("reset-threshold").addEventListener("click", () => setThreshold(state.model.threshold));
+$("retrain").addEventListener("click", () => checkTraining("retrain"));
+$("retry-training").addEventListener("click", () => checkTraining("retry"));
+checkTraining();

@@ -54,7 +54,8 @@ banking-intent-router/
   run_demo.bat            chạy demo trên Windows (nháy đúp)
   run_demo.sh             chạy demo trên macOS/Linux
   app/streamlit_app.py    giao diện demo dự phòng bằng Streamlit
-  tests/                  32 kiểm thử tự động (pytest), gồm 10 test cho API
+  tests/                  kiểm thử tự động cho dữ liệu, điều phối, API và demo
+  models/demo.joblib      gói ba bộ điều phối và bảng kết quả cho cả hai giao diện
   models/router.joblib    mô hình cuối cùng (sinh ra khi chạy experiments)
   reports/                bảng kết quả .csv, results.json và hình .png (sinh ra khi chạy)
 
@@ -69,9 +70,9 @@ Python 3.13.
 
 Các lệnh (chạy tại thư mục gốc banking-intent-router/):
 
-  a) Huấn luyện và chạy toàn bộ thí nghiệm (khoảng 1 phút trên CPU):
+  a) Huấn luyện và chạy toàn bộ thí nghiệm:
        python -m banking_router.experiments
-     Kết quả ghi vào models/router.joblib và reports/.
+     Kết quả ghi vào models/demo.joblib, models/router.joblib và reports/.
 
   b) Dự đoán từ dòng lệnh:
        python -m banking_router.predict "I lost my card" "It was declined"
@@ -80,7 +81,8 @@ Các lệnh (chạy tại thư mục gốc banking-intent-router/):
   c) Mở demo (backend + frontend):
        python -m api
      Trình duyệt tự mở http://localhost:8000. Tài liệu API tự sinh ở
-     http://localhost:8000/docs. Chưa có mô hình thì lệnh này tự huấn luyện trước.
+     http://localhost:8000/docs. Demo kiểm tra gói ba mô hình và tự huấn luyện
+     khi thiếu. Xem hướng dẫn triển khai trong reports/trien-khai-mo-hinh.md.
      Trên Windows có thể nháy đúp run_demo.bat (cài thư viện rồi chạy demo).
      Đổi cổng: python -m api --port 9000. Dừng: Ctrl+C.
      Giao diện dự phòng: streamlit run app/streamlit_app.py (cổng 8501).
@@ -97,8 +99,10 @@ Lưu ý: file models/router.joblib được lưu bằng scikit-learn 1.9.1. Nế
 dùng phiên bản khác, hãy chạy lại lệnh (a) để huấn luyện lại.
 
 API của backend:
+  GET  /api/training    trạng thái nạp hoặc huấn luyện; POST để thử lại sau lỗi
+  GET  /api/experiments danh sách mô hình, ngưỡng và kết quả các phép thử
   GET  /api/health    trạng thái, cấu hình mô hình, ngưỡng mặc định
-  POST /api/route     {"text": "...", "threshold": 0.48} -> ý định, top-3, quyết định
+  POST /api/route     {"text": "...", "model": "linear_svm"} -> ý định, top-3, quyết định
                       chuyển/hỏi lại và lời tiếp nhận của trợ lý (mô phỏng)
   GET  /api/curve     tỷ lệ chuyển sai và hỏi lại trên tập test theo từng ngưỡng
   GET  /api/agents    8 trợ lý và các ý định thuộc từng trợ lý
@@ -106,7 +110,7 @@ API của backend:
   Ví dụ: curl -X POST localhost:8000/api/route -H "Content-Type: application/json"
               -d "{\"text\": \"I lost my card\"}"
 
-Kịch bản demo gợi ý (các nút câu mẫu dưới ô nhập):
+Kịch bản demo gợi ý (các con số minh họa dùng SVM tuyến tính):
   1. "I lost my card"            câu rõ nghĩa -> chuyển đến trợ lý Thẻ (80,0%)
   2. "i lost my crad yesturday"  câu có lỗi chính tả -> vẫn chuyển đến Thẻ (86,4%)
   3. "It was declined"           câu mơ hồ -> hỏi lại; 3 gợi ý thuộc 3 trợ lý khác
@@ -116,8 +120,8 @@ Kịch bản demo gợi ý (các nút câu mẫu dưới ô nhập):
                                  Thẻ (62,3%); kéo ngưỡng lên 0,7 thì đổi thành hỏi lại
   5. Khi hệ thống hỏi lại, bấm một trong ba lựa chọn: khách được chuyển đến
      đúng trợ lý của lựa chọn đó.
-  6. Kéo thanh ngưỡng: quyết định của câu vừa hỏi, hai chỉ số và hai biểu đồ
-     cho thấy tỷ lệ chuyển sai và tỷ lệ hỏi lại trên tập test đổi theo ngưỡng.
+  6. Xem bảng đánh giá rồi đổi mô hình giữa MNB, SVM và Random Forest để dự
+     đoán lại câu vừa hỏi. Kéo thanh ngưỡng để thử quyết định ở mức tin cậy khác.
   7. Bảng "Nhật ký điều phối" ghi lại các câu đã hỏi trong buổi demo.
 
 ======================================================================
@@ -144,8 +148,9 @@ Thí nghiệm (banking_router/experiments.py)
       alpha thuộc {0,03; 0,1; 0,3; 1}.
   E2  SVM tuyến tính, so sánh từ đơn với từ đơn + cụm 2 từ; thử bỏ / giữ từ
       dừng, C thuộc {0,3; 1; 3}.
-  E3  Random Forest (300 cây) và MLP (1 lớp ẩn 256 nơ-ron) dùng cùng đặc
-      trưng với cấu hình SVM tốt nhất; so sánh Macro-F1 và thời gian dự đoán.
+  E3  Random Forest dùng khoảng n-gram của SVM tốt nhất. Mỗi tổ hợp 100 hoặc
+      300 cây và 1 hoặc 2 mẫu tối thiểu mỗi lá được thử cả giữ và bỏ từ dừng.
+      Chọn theo Macro-F1 validation trong 8 cấu hình Random Forest.
   E4  Hiệu chỉnh xác suất của mô hình được chọn (sigmoid, kiểm định chéo 5
       phần trên train), quét ngưỡng 0 -> 1, so sánh với "luôn chuyển tiếp".
 
@@ -166,18 +171,17 @@ So sánh mô hình (mô hình huấn luyện trên 85% train; thời gian = trun
 200 lần dự đoán 1 câu, 1 luồng CPU; thời gian dao động nhẹ giữa các lần chạy):
 
   Mô hình                  Val acc  Val F1  Test acc  Test F1  ms/câu
-  E1 Naive Bayes           0,829    0,822   0,819     0,818    ~2,0
-  E2 SVM từ đơn            0,897    0,894   0,891     0,891    ~0,4
-  E2 SVM từ đơn + 2 từ     0,891    0,893   0,890     0,890    ~0,5
-  E3 Random Forest         0,859    0,859   0,869     0,868    ~14
-  E3 MLP                   0,891    0,890   0,902     0,902    ~0,6
+  E1 Naive Bayes           0,829    0,822   0,819     0,818    ~7,63
+  E2 SVM từ đơn            0,897    0,894   0,892     0,892    ~1,14
+  E2 SVM từ đơn + 2 từ     0,891    0,893   0,890     0,890    ~1,21
+  E3 Random Forest         0,859    0,859   0,869     0,868    ~51,71
 
   - Mô hình được chọn (theo Macro-F1 validation): SVM tuyến tính C=1, từ đơn,
     giữ từ dừng.
   - Giữ từ dừng tốt hơn rõ rệt so với bỏ từ dừng (val F1 0,894 so với 0,862).
-  - Thêm cụm 2 từ không cải thiện so với từ đơn.
-  - MLP nhỉnh hơn một chút trên test nhưng kém trên validation; vì chọn mô hình
-    phải dựa trên validation nên giữ SVM (nhanh hơn, đơn giản hơn).
+  - Thêm cụm 2 từ không cải thiện so với từ đơn ở E2.
+  - E3 có 8 cấu hình. Với 300 cây, 1 mẫu/lá, giữ từ dừng đạt Macro-F1
+    validation 85,88%, bỏ từ dừng đạt 83,97%.
 
 Mô hình cuối (SVM đã hiệu chỉnh, huấn luyện lại trên toàn bộ 10.003 câu train):
   - Tập test: accuracy 0,901, Macro-F1 0,901.
@@ -269,7 +273,7 @@ phủ đủ 77 ý định và báo lỗi nếu thiếu hoặc thừa.
 9. THƯ VIỆN SỬ DỤNG
 ======================================================================
 
-  scikit-learn 1.9.1   TF-IDF, Naive Bayes, SVM, Random Forest, MLP, hiệu chỉnh
+  scikit-learn 1.9.1   TF-IDF, Multinomial Naive Bayes, SVM, Random Forest, hiệu chỉnh
   numpy 2.5.3          tính toán mảng
   pandas 3.0.5         đọc và xử lý bảng dữ liệu
   matplotlib 3.11.2    vẽ hình báo cáo

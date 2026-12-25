@@ -1,58 +1,106 @@
-# Multinomial Naive Bayes trong bài toán nhận diện 77 ý định ngân hàng
+# Báo cáo thực nghiệm Multinomial Naive Bayes trên BANKING77
 
-Trong thí nghiệm E1, Multinomial Naive Bayes (MNB) phân loại câu hỏi tiếng Anh vào một trong 77 ý định của BANKING77. Cấu hình tốt nhất dùng TF-IDF từ đơn kết hợp cụm hai từ, bỏ từ dừng và đặt $\alpha=0{,}03$. Trên 3.080 câu test, mô hình đạt **81,95% accuracy** và **81,84% Macro-F1**. [Bảng kết quả thực nghiệm](model_comparison.csv)
+## 1. Mục tiêu và lý do chọn mô hình
 
-## 1. Vì sao dùng Multinomial Naive Bayes?
+BANKING77 của PolyAI gồm các câu hỏi tiếng Anh được gán vào **77 ý định ngân hàng**. Thí nghiệm E1 dùng **Multinomial Naive Bayes (MNB)** làm mô hình cơ sở. Để dự đoán một câu mới, mô hình kết hợp hai thông tin. Thứ nhất là mỗi nhãn phổ biến đến mức nào trong tập train. Thứ hai là những từ trong câu phù hợp với từng nhãn đến mức nào.
 
-Dự án chọn MNB làm mô hình cơ sở để đánh giá các phương pháp phân loại tiếp theo. Căn cứ kỹ thuật cho lựa chọn này nằm ở cách biểu diễn câu hỏi. Bộ TF-IDF tạo ra một vector thưa có các trọng số không âm. MNB có thể cộng trực tiếp các trọng số đó theo nhãn để ước lượng mức độ gắn kết giữa đặc trưng và ý định. Nhờ vậy, mô hình tận dụng được cả việc một từ xuất hiện lẫn trọng số của từ đó trong câu. Trong họ Naive Bayes, mã nguồn chỉ đăng ký lớp **MultinomialNB**. Tám cấu hình E1 đều là biến thể của MNB, nên kết quả chỉ cho phép so sánh cách tạo đặc trưng và mức làm trơn của MNB. [Khai báo mô hình](../banking_router/models.py) · [Thiết kế E1](../banking_router/experiments.py)
+Naive Bayes là một họ mô hình phân loại dựa trên định lý Bayes. Chữ *naive* chỉ giả định rằng các đặc trưng độc lập với nhau khi đã biết nhãn. Các biến thể thường gặp dùng các dạng đầu vào sau.
 
-## 2. Chuẩn bị dữ liệu và đặc trưng
+| Biến thể | Dạng đầu vào | Ví dụ |
+|---|---|---|
+| Bernoulli NB | Đặc trưng nhị phân | Từ `lost` có xuất hiện hay không |
+| Multinomial NB | Số đếm hoặc trọng số không âm | Số lần xuất hiện hoặc trọng số TF-IDF của `lost` |
+| Gaussian NB | Giá trị liên tục được giả định có phân phối chuẩn trong mỗi nhãn | Một đặc trưng số đã được kiểm tra xem có phù hợp với giả định này hay không |
 
-Từ 10.003 câu train gốc, dự án chia phân tầng theo nhãn với seed 42, lấy **8.502 câu để huấn luyện** và **1.501 câu để chọn cấu hình**. Tập test chính thức gồm **3.080 câu**. Mỗi lần huấn luyện, pipeline học từ vựng và trọng số IDF trên 8.502 câu train rồi dùng bộ biến đổi đó cho validation và test. [Mã chia dữ liệu](../banking_router/data.py) · [Cấu hình](../banking_router/config.py)
+MNB phù hợp với cách dự án biểu diễn câu hỏi vì **TF-IDF tạo ra các trọng số không âm**, và nhiều ý định có dấu hiệu từ vựng rõ. Chẳng hạn, `lost` và `card` gợi ý báo mất thẻ, còn `exchange rate` gợi ý câu hỏi về tỷ giá. Scikit-learn cho phép `MultinomialNB` dùng trọng số TF-IDF trực tiếp. Trong họ Naive Bayes, E1 chỉ thử MNB.
 
-Văn bản được chuẩn hóa Unicode NFKC, chuyển về chữ thường, thống nhất dấu nháy, mở rộng một số dạng rút gọn, thay ký hiệu tiền bằng `currency`, thay số bằng `number` và gộp khoảng trắng. Cả tám cấu hình MNB đều bỏ từ dừng theo danh sách của dự án nhưng giữ các từ phủ định như `not` và từ để hỏi như `why`. Bộ tạo đặc trưng dùng `sublinear_tf=True`, nghĩa là với đặc trưng xuất hiện $k>0$ lần, thành phần tần suất là $1+\ln k$. [Chuẩn hóa văn bản](../banking_router/text.py) · [Pipeline TF-IDF](../banking_router/models.py)
+## 2. Dữ liệu đưa vào MNB
 
-Hai cách biểu diễn được thử là từ đơn và từ đơn kết hợp cụm hai từ liên tiếp. Chẳng hạn, với chuỗi `card not working`, cấu hình thứ hai tạo các đặc trưng `card`, `not`, `working`, `card not` và `not working`. Nhờ đó, mô hình có thể học trọng số riêng cho cụm phủ định `not working`.
+Dự án tách 15% tập train gốc theo tỷ lệ nhãn với seed 42. Kết quả là **8.502 câu train** để học tham số và **1.501 câu validation** để chọn cấu hình. **3.080 câu test chính thức** được dùng để đánh giá cấu hình đã chọn.
 
-## 3. MNB học gì trong quá trình huấn luyện?
+Pipeline thực hiện ba bước trước khi gọi `MultinomialNB.fit`.
 
-Gọi $N$ là số đặc trưng trong từ vựng của cấu hình đang xét. Một câu được biểu diễn bằng vector hàng $1\times N$. Tập train tạo thành ma trận $X$ kích thước $8502\times N$. Mỗi cột luôn tương ứng với cùng một từ hoặc cụm từ. Khi gọi `fit`, MNB thực hiện các phép tính sau.
+1. **Chuẩn hóa câu.** Chuẩn hóa Unicode NFKC, chuyển về chữ thường, thống nhất dấu nháy và khoảng trắng, mở rộng dạng rút gọn như `can't` thành `can not`, rồi thay số và ký hiệu tiền bằng `number` và `currency`.
+2. **Tạo đặc trưng.** Cả tám cấu hình E1 đều bỏ từ dừng, nhưng giữ các từ như `not`, `why` và `where`. Với chuỗi `card not working`, cấu hình từ đơn tạo `card`, `not` và `working`. Cấu hình từ đơn kết hợp cụm hai từ có thêm `card not` và `not working`.
+3. **Tính TF-IDF.** Bộ biến đổi học từ vựng và IDF trên tập train. Với đặc trưng xuất hiện $k$ lần trong câu ($k\geq1$), thành phần tần suất là $1+\ln k$ do dự án bật `sublinear_tf=True`. Bộ biến đổi nhân giá trị này với IDF rồi chuẩn hóa L2. Validation, test và câu mới đều dùng bộ biến đổi đã học.
 
-1. **Đếm số câu của mỗi ý định.** Nếu có $n_c$ câu thuộc nhãn $c$, mô hình ước lượng xác suất tiên nghiệm $\pi_c=n_c/8502$. Đây là mức phổ biến của nhãn trước khi xét nội dung câu mới.
-2. **Cộng trọng số TF-IDF theo nhãn.** Với đặc trưng $j$, mô hình tính $A_{cj}=\sum_{i:y_i=c}X_{ij}$. Ví dụ, ô ứng với nhãn báo mất thẻ và từ `lost` là tổng trọng số TF-IDF của `lost` trên tất cả câu train mang nhãn báo mất thẻ. Bảng `feature_count_` thu được có kích thước $77\times N$.
-3. **Làm trơn và chuẩn hóa từng hàng.** Mô hình tính $\theta_{cj}=(A_{cj}+\alpha)/(\sum_{k=1}^{N}A_{ck}+N\alpha)$. Nhờ cộng $\alpha$, đặc trưng đã có trong từ vựng nhưng chưa xuất hiện ở một nhãn vẫn nhận giá trị dương cho nhãn đó. Mô hình lưu $\log\theta_{cj}$ trong `feature_log_prob_` và $\log\pi_c$ trong `class_log_prior_`.
+## 3. MNB huấn luyện và dự đoán như thế nào?
 
-Khi dự đoán một câu mới có vector TF-IDF $x$, MNB tính 77 điểm bằng phép nhân dưới đây. Cột có điểm cao nhất xác định nhãn dự đoán.
+Gọi $N$ là số đặc trưng trong từ vựng. Một câu có $N$ cột TF-IDF. Sau khi cộng trọng số các câu theo nhãn, MNB thu được một bảng có **77 hàng nhãn và $N$ cột đặc trưng**.
 
-```python
-scores = x @ mnb.feature_log_prob_.T + mnb.class_log_prior_
-# (1 × N) @ (N × 77) cho kết quả (1 × 77)
-```
+| Ma trận hoặc vector | Kích thước trong E1 | Ý nghĩa |
+|---|---:|---|
+| $X$ | $8502\times N$ | TF-IDF đầu vào. Mỗi hàng là một câu train, mỗi cột là một đặc trưng |
+| $Y$ | $8502\times77$ | Ma trận chỉ báo nhãn. Mỗi hàng có số 1 ở cột nhãn của câu đó và số 0 ở các cột còn lại |
+| `class_count_` | $77$ phần tử | Số câu của từng nhãn, tính bằng tổng từng cột của $Y$ |
+| `feature_count_` | $77\times N$ | Tổng trọng số TF-IDF của mỗi đặc trưng trong từng nhãn, tính bằng $Y^\mathsf{T}X$ |
+| `class_log_prior_` | $77$ phần tử | Log tự nhiên của tỷ lệ câu train thuộc từng nhãn |
+| `feature_log_prob_` | $77\times N$ | Log tự nhiên của các giá trị trong `feature_count_` sau khi làm trơn và chuẩn hóa từng hàng |
+| $x$ | $1\times N$ | Vector TF-IDF của câu mới, dùng cùng thứ tự cột với $X$ |
+| `scores` | $1\times77$ | Điểm log của 77 nhãn cho câu mới |
 
-Giả định “naive” nằm ở việc mô hình kết hợp đóng góp của các đặc trưng như thể chúng độc lập khi đã biết nhãn. Công thức trên thể hiện trực tiếp điều đó qua phép cộng các đóng góp trên thang log. [Pipeline gọi bộ phân loại](../banking_router/models.py) · [Cách tính trong lớp MultinomialNB của môi trường dự án](../.venv/Lib/site-packages/sklearn/naive_bayes.py#L922)
+### Ví dụ tính tay với hai nhãn
 
-## 4. Kết quả tám cấu hình
+Dùng hai nhãn **Mất thẻ** và **Hoàn tiền** theo thứ tự đó. Bảng dưới đây giả định ba câu đã được chuyển sang TF-IDF. Ta dùng $\alpha=0{,}03$ như trong cấu hình tốt nhất của dự án.
 
-Mỗi ô trong bảng là **Macro-F1 trên validation**, tức trung bình F1 của 77 ý định với trọng số bằng nhau. Mỗi cấu hình được huấn luyện trên cùng tập train. Hàm `best_of` chọn cấu hình có Macro-F1 validation cao nhất. [Mã tính chỉ số](../banking_router/metrics.py) · [Kết quả từng cấu hình](grid_search.csv)
+| Câu | `lost` | `card` | `refund` | Nhãn |
+|---|---:|---:|---:|---|
+| 1 | 0,6 | 0,8 | 0 | Mất thẻ |
+| 2 | 0,8 | 0,6 | 0 | Mất thẻ |
+| 3 | 0 | 0,6 | 0,8 | Hoàn tiền |
 
-| Mức làm trơn $\alpha$ | Từ đơn | Từ đơn + cụm hai từ |
-|---:|---:|---:|
-| 0,03 | 0,8079 | **0,8220** |
-| 0,10 | **0,8107** | 0,8170 |
-| 0,30 | 0,7909 | 0,8029 |
-| 1,00 | 0,7546 | 0,7592 |
+**Bước 1. Đếm số câu của mỗi nhãn.** Ba hàng của $Y$ lần lượt là $(1,0)$, $(1,0)$ và $(0,1)$. Cộng các hàng cho `class_count_` bằng $(2,1)$. Chia cho tổng 3 câu được xác suất tiên nghiệm $2/3$ và $1/3$. Lấy log tự nhiên cho `class_log_prior_` xấp xỉ $(-0{,}4055,\ -1{,}0986)$.
 
-Ở cả bốn mức làm trơn, thêm cụm hai từ đều cải thiện Macro-F1 trên tập validation này. So sánh cấu hình tốt nhất của mỗi cột, điểm tăng từ **0,8107 lên 0,8220**, tương ứng **1,13 điểm phần trăm**. Mức làm trơn tốt nhất phụ thuộc cách biểu diễn, với $\alpha=0{,}10$ cho từ đơn và $\alpha=0{,}03$ cho từ đơn kết hợp cụm hai từ.
+**Bước 2. Cộng TF-IDF theo nhãn.** Với nhãn Mất thẻ, cộng câu 1 và câu 2 theo từng cột. Chẳng hạn, tổng ở cột `lost` là $0{,}6+0{,}8=1{,}4$. Với nhãn Hoàn tiền, lấy riêng hàng của câu 3. Đây là phép nhân $Y^\mathsf{T}X$.
 
-| Chỉ số của cấu hình MNB được chọn | Validation | Test |
-|---|---:|---:|
-| Accuracy | 82,94% | 81,95% |
-| Macro-F1 | 82,20% | 81,84% |
+| `feature_count_` | `lost` | `card` | `refund` |
+|---|---:|---:|---:|
+| Mất thẻ | 1,4 | 1,4 | 0 |
+| Hoàn tiền | 0 | 0,6 | 0,8 |
 
-Các kết quả trên thuộc về MNB huấn luyện trên 8.502 câu. Trong lần chạy được báo cáo, trung vị thời gian dự đoán là **4,8914 ms/câu**. Mã đo 200 lần gọi `pipeline.predict`, mỗi lần trên một câu test, nên thời gian bao gồm cả bước TF-IDF. [Bảng so sánh](model_comparison.csv) · [Mã đo thời gian](../banking_router/experiments.py)
+**Bước 3. Làm trơn rồi lấy log.** Cộng $\alpha$ vào từng ô và chia cho tổng mới của hàng. Hàng Mất thẻ có tổng mới $2{,}89$, nên ô `lost` lưu $\ln(1{,}43/2{,}89)\approx-0{,}7036$. Hàng Hoàn tiền có tổng mới $1{,}49$. Nhờ làm trơn, ô vốn bằng 0 vẫn có giá trị dương trước khi lấy log. Đến đây, mô hình đã có đủ tham số để dự đoán.
 
-## 5. Ưu điểm, hạn chế và vai trò trong hệ thống
+| `feature_log_prob_` | `lost` | `card` | `refund` |
+|---|---:|---:|---:|
+| Mất thẻ | −0,7036 | −0,7036 | −4,5678 |
+| Hoàn tiền | −3,9053 | −0,8608 | −0,5851 |
 
-- **Ưu điểm.** Các tham số được ước lượng trực tiếp từ số câu và tổng trọng số theo nhãn. Có thể giải thích chênh lệch điểm giữa hai nhãn bằng xác suất tiên nghiệm và đóng góp của từng đặc trưng trong câu. Việc thêm cụm hai từ giúp khai thác ngữ cảnh cục bộ và đã cải thiện điểm validation trong cả bốn phép so sánh ở E1.
-- **Hạn chế.** Các từ và cụm từ có thể cùng mang một tín hiệu, chẳng hạn `working` và `not working`. MNB cộng đóng góp của cả hai theo giả định độc lập có điều kiện. Đặc trưng dài nhất trong E1 gồm hai từ, nên mô hình chỉ biểu diễn trực tiếp thứ tự từ trong phạm vi đó. E1 cũng cố định chế độ bỏ từ dừng, vì vậy ảnh hưởng của việc giữ từ dừng đối với riêng MNB vẫn chưa được đo.
-- **Quyết định cuối cùng.** MNB tốt nhất đạt Macro-F1 validation **0,8220**. SVM tuyến tính dùng từ đơn, giữ từ dừng và `C=1` đạt **0,8944**, cao hơn **7,24 điểm phần trăm** theo tiêu chí chọn của dự án. Vì vậy MNB giữ vai trò mô hình cơ sở. Ngưỡng điều phối **0,48** và kết quả sau bước hiệu chỉnh xác suất E4 thuộc về mô hình SVM cuối cùng. [Mã chọn mô hình](../banking_router/experiments.py) · [Bảng kết quả](model_comparison.csv)
+**Bước 4. Tính điểm cho câu mới.** Giả sử câu mới có vector $x=(0{,}6,\ 0{,}8,\ 0)$. Với mỗi nhãn, lấy trọng số của từng cột trong $x$ nhân với ô cùng cột trong hàng của nhãn. Cộng các tích rồi cộng log xác suất tiên nghiệm của nhãn đó.
+
+| Nhãn | Phép tính minh họa với số đã làm tròn | Điểm từ tham số đầy đủ |
+|---|---|---:|
+| Mất thẻ | $0{,}6(-0{,}7036)+0{,}8(-0{,}7036)-0{,}4055$ | −1,3905 |
+| Hoàn tiền | $0{,}6(-3{,}9053)+0{,}8(-0{,}8608)-1{,}0986$ | −4,1305 |
+
+Cột `refund` có TF-IDF bằng 0 trong câu mới nên đóng góp bằng 0 cho cả hai nhãn. **Mất thẻ** có điểm cao hơn nên được chọn. Trong mã, phép tính tương ứng là `x @ mnb.feature_log_prob_.T + mnb.class_log_prior_`. Chuyển vị `feature_log_prob_` để nhân ma trận $1\times N$ với $N\times77$ và thu được $1\times77$ điểm.
+
+## 4. Kết quả thực nghiệm
+
+E1 thử hai cách tạo đặc trưng và bốn giá trị $\alpha$, tổng cộng **8 cấu hình**. Accuracy là tỷ lệ câu dự đoán đúng. Macro-F1 tính F1 riêng cho từng ý định rồi lấy trung bình, nên mỗi ý định có trọng số như nhau.
+
+| Đặc trưng | $\alpha$ | Accuracy validation | Macro-F1 validation |
+|---|---:|---:|---:|
+| Từ đơn | 0,03 | 81,55% | 80,79% |
+| Từ đơn | 0,10 | 82,01% | **81,07%** |
+| Từ đơn | 0,30 | 80,68% | 79,09% |
+| Từ đơn | 1,00 | 78,41% | 75,46% |
+| Từ đơn + cụm hai từ | 0,03 | 82,94% | **82,20%** |
+| Từ đơn + cụm hai từ | 0,10 | 82,41% | 81,70% |
+| Từ đơn + cụm hai từ | 0,30 | 81,48% | 80,29% |
+| Từ đơn + cụm hai từ | 1,00 | 78,88% | 75,92% |
+
+Cấu hình **từ đơn + cụm hai từ, bỏ từ dừng, $\alpha=0{,}03$** có Macro-F1 validation cao nhất. So với cấu hình từ đơn tốt nhất, nó cao hơn **1,13 điểm phần trăm**. Khi đánh giá trên 3.080 câu test, cấu hình đã chọn đạt **81,95% accuracy** và **81,84% Macro-F1**. Với mô hình học trên 8.502 câu, trung vị thời gian dự đoán là **7,6299 ms/câu**, đo trên 200 câu test và tính cả bước TF-IDF. Trên cùng tập validation, MNB đạt **82,20% Macro-F1**, thấp hơn cấu hình Random Forest tốt nhất (giữ từ dừng, 300 cây, tối thiểu 1 mẫu mỗi lá) **3,68 điểm phần trăm**.
+
+Nếu chỉ xét các cấu hình bỏ từ dừng, Macro-F1 validation cao nhất của MNB là **82,20%**, còn của Random Forest là **83,97%** (300 cây, tối thiểu 1 mẫu mỗi lá). MNB dùng thêm cụm hai từ, trong khi Random Forest dùng từ đơn.
+
+### MNB sau khi hiệu chỉnh và huấn luyện lại
+
+Bộ MNB cuối dùng xác suất hiệu chỉnh sigmoid, học trên 10.003 câu và giữ ngưỡng **0,62** đã chọn trên validation. Trên toàn bộ 3.080 câu test, bộ này đạt **83,83% accuracy** và **83,90% Macro-F1** về ý định. Hệ thống tự chuyển 2.465 câu, trong đó có 59 câu sai trợ lý (**2,39%**), và hỏi lại 615 câu (**19,97%**).
+
+## 5. Ưu và nhược điểm của MNB
+
+| Ưu điểm | Nhược điểm |
+|---|---|
+| **Huấn luyện đơn giản.** Mô hình tính tham số từ số mẫu và tổng trọng số theo nhãn, phù hợp với vector văn bản có nhiều ô bằng 0. | **Dễ cộng lặp tín hiệu.** Chẳng hạn, `working` và `not working` cùng xuất hiện và có thể mang thông tin chồng lấp. MNB vẫn cộng đóng góp của cả hai. |
+| **Dễ giải thích dự đoán.** Có thể xem từng từ đóng góp bao nhiêu điểm cho từng nhãn. | **Phụ thuộc đặc trưng đầu vào.** Từ đơn bỏ qua thứ tự. Cụm hai từ chỉ biểu diễn được thứ tự cục bộ. Từ ngoài từ vựng không góp điểm. |
+| **Làm trơn cho đặc trưng hiếm.** Một đặc trưng có trong từ vựng vẫn có thể đóng góp cho nhãn dù vắng mặt trong các câu train của nhãn đó. | **Nhạy với mức làm trơn.** Với từ đơn + cụm hai từ, tăng $\alpha$ từ 0,03 lên 1,00 làm Macro-F1 validation giảm từ 82,20% xuống 75,92% trong E1. |

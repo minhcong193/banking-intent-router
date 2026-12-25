@@ -2,7 +2,7 @@
 
 E1  Multinomial Naive Bayes làm mốc so sánh.
 E2  SVM tuyến tính: từ đơn so với từ đơn + cụm 2 từ.
-E3  Random Forest và MLP trên cùng bộ đặc trưng tốt nhất của SVM (Macro-F1, thời gian dự đoán).
+E3  Random Forest dùng n-gram của SVM tốt nhất, thử giữ/bỏ từ dừng, số cây và kích thước lá.
 E4  Hiệu chỉnh xác suất bằng kiểm định chéo, chọn ngưỡng tin cậy trên validation,
     so sánh với phương án luôn chuyển tiếp.
 
@@ -15,6 +15,7 @@ Chạy: python -m banking_router.experiments
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import product
@@ -33,6 +34,7 @@ from banking_router.config import (
     VAL_SIZE,
 )
 from banking_router.data import Splits, check_coverage, load_routing_map, make_splits
+from banking_router.demo import MODEL_NAMES, DemoBundle, load_or_train
 from banking_router.metrics import (
     agent_confusion,
     choose_threshold,
@@ -71,13 +73,18 @@ def fit_and_score(experiment: str, spec: ModelSpec, splits: Splits) -> Candidate
     return Candidate(experiment, spec, model, val)
 
 
-def grid_search(experiment: str, specs: list[ModelSpec], splits: Splits) -> list[Candidate]:
+def grid_search(
+    experiment: str, specs: list[ModelSpec], splits: Splits, grid_rows: list[dict]
+) -> Candidate:
     log.info("%s: thử %d cấu hình", experiment, len(specs))
-    return [fit_and_score(experiment, spec, splits) for spec in specs]
+    def scored():
+        for spec in specs:
+            candidate = fit_and_score(experiment, spec, splits)
+            grid_rows.append({"experiment": experiment, "config": str(spec), **candidate.val})
+            yield candidate
 
-
-def best_of(candidates: list[Candidate]) -> Candidate:
-    return max(candidates, key=lambda c: c.val["macro_f1"])
+    # Ghi điểm của mọi cấu hình, chỉ giữ mô hình có Macro-F1 validation cao nhất.
+    return max(scored(), key=lambda c: c.val["macro_f1"])
 
 
 def naive_bayes_specs() -> list[ModelSpec]:
@@ -94,8 +101,14 @@ def svm_specs(ngram_range: tuple[int, int]) -> list[ModelSpec]:
     ]
 
 
-def same_features(spec: ModelSpec, classifier: str) -> ModelSpec:
-    return ModelSpec(classifier, spec.ngram_range, spec.remove_stop_words)
+def random_forest_specs(ngram_range: tuple[int, int]) -> list[ModelSpec]:
+    return [
+        ModelSpec(
+            "random_forest", ngram_range, remove_stop,
+            params={"n_estimators": trees, "min_samples_leaf": leaf_size},
+        )
+        for remove_stop, trees, leaf_size in product([False, True], [100, 300], [1, 2])
+    ]
 
 
 def latency_ms(model: Pipeline, texts: pd.Series, n: int = LATENCY_SAMPLES) -> float:
@@ -113,17 +126,19 @@ def latency_ms(model: Pipeline, texts: pd.Series, n: int = LATENCY_SAMPLES) -> f
     return float(np.median(timings) * 1000)
 
 
-def compare_models(splits: Splits) -> tuple[pd.DataFrame, pd.DataFrame, ModelSpec]:
-    """E1–E3. Trả về bảng so sánh, toàn bộ lưới tìm kiếm và cấu hình tốt nhất."""
-    nb = grid_search("E1 Naive Bayes", naive_bayes_specs(), splits)
-    svm_uni = grid_search("E2 SVM từ đơn", svm_specs(UNIGRAM), splits)
-    svm_bi = grid_search("E2 SVM từ đơn + cụm 2 từ", svm_specs(UNI_BIGRAM), splits)
+def compare_models(splits: Splits) -> tuple[pd.DataFrame, pd.DataFrame, list[ModelSpec]]:
+    """E1–E3. Chọn cấu hình trong từng họ theo Macro-F1 validation."""
+    grid_rows = []
+    nb = grid_search("E1 Naive Bayes", naive_bayes_specs(), splits, grid_rows)
+    svm_uni = grid_search("E2 SVM từ đơn", svm_specs(UNIGRAM), splits, grid_rows)
+    svm_bi = grid_search("E2 SVM từ đơn + cụm 2 từ", svm_specs(UNI_BIGRAM), splits, grid_rows)
 
-    best_svm = best_of(svm_uni + svm_bi).spec
-    rf = fit_and_score("E3 Random Forest", same_features(best_svm, "random_forest"), splits)
-    mlp = fit_and_score("E3 MLP", same_features(best_svm, "mlp"), splits)
+    best_svm = max((svm_uni, svm_bi), key=lambda c: c.val["macro_f1"]).spec
+    rf = grid_search(
+        "E3 Random Forest", random_forest_specs(best_svm.ngram_range), splits, grid_rows
+    )
 
-    finalists = [best_of(nb), best_of(svm_uni), best_of(svm_bi), rf, mlp]
+    finalists = [nb, svm_uni, svm_bi, rf]
     rows = []
     for c in finalists:
         test = intent_scores(splits.test["intent"], c.model.predict(splits.test["text"]))
@@ -138,15 +153,7 @@ def compare_models(splits: Splits) -> tuple[pd.DataFrame, pd.DataFrame, ModelSpe
                 "latency_ms": latency_ms(c.model, splits.test["text"]),
             }
         )
-    grid = pd.DataFrame(
-        [
-            {"experiment": c.experiment, "config": str(c.spec), **c.val}
-            for c in nb + svm_uni + svm_bi + [rf, mlp]
-        ]
-    )
-    winner = best_of(finalists)
-    log.info("Chọn %s (val macro-F1 %.4f)", winner.spec, winner.val["macro_f1"])
-    return pd.DataFrame(rows), grid, winner.spec
+    return pd.DataFrame(rows), pd.DataFrame(grid_rows), [nb.spec, best_svm, rf.spec]
 
 
 # ---------------------------------------------------------------- ngưỡng tin cậy
@@ -163,9 +170,16 @@ def routing_inputs(router: IntentRouter, frame: pd.DataFrame):
     return router.agent_of(frame["intent"].to_numpy()), router.agent_of(pred), confidence, pred
 
 
+def probability_model(spec: ModelSpec):
+    # Rừng lấy trung bình xác suất của các cây. Dùng trực tiếp để chỉ lưu một rừng.
+    if spec.classifier == "random_forest":
+        return build_pipeline(spec)
+    return build_calibrated(spec)
+
+
 def select_threshold(spec: ModelSpec, splits: Splits, routing_map: pd.DataFrame):
     """E4. Hiệu chỉnh trên tập train, quét ngưỡng trên validation."""
-    calibrated = build_calibrated(spec).fit(splits.train["text"], splits.train["intent"])
+    calibrated = probability_model(spec).fit(splits.train["text"], splits.train["intent"])
     router = IntentRouter(calibrated, routing_map, threshold=0.0, metadata={})
     true_agents, pred_agents, confidence, pred = routing_inputs(router, splits.val)
     curve = threshold_curve(true_agents, pred_agents, confidence, THRESHOLDS)
@@ -185,7 +199,9 @@ def select_threshold(spec: ModelSpec, splits: Splits, routing_map: pd.DataFrame)
 def train_final(spec: ModelSpec, splits: Splits, routing_map: pd.DataFrame, threshold: float):
     """Huấn luyện lại trên toàn bộ tập train gốc với cấu hình và ngưỡng đã chọn."""
     data = splits.full_train
-    model = build_calibrated(spec).fit(data["text"], data["intent"])
+    model = probability_model(spec).fit(data["text"], data["intent"])
+    if spec.classifier == "random_forest":
+        model.set_params(clf__n_jobs=1)
     metadata = {
         "config": str(spec),
         "trained_at": datetime.now().isoformat(timespec="seconds"),
@@ -266,7 +282,7 @@ def log_summary(comparison: pd.DataFrame, test_report: dict) -> None:
     )
 
 
-def main() -> None:
+def train_demo(progress: Callable[[str], None], *, refresh_reports: bool) -> DemoBundle:
     splits = make_splits()
     routing_map = load_routing_map()
     check_coverage(routing_map, set(splits.full_train["intent"]))
@@ -274,16 +290,28 @@ def main() -> None:
         "Dữ liệu: train %d, val %d, test %d", len(splits.train), len(splits.val), len(splits.test)
     )
 
-    comparison, grid, best_spec = compare_models(splits)
-    threshold, val_curve, summary = select_threshold(best_spec, splits, routing_map)
+    progress("Đang so sánh các cấu hình MNB, SVM và Random Forest")
+    comparison, grid, specs = compare_models(splits)
+    best_config = comparison.loc[comparison["val_macro_f1"].idxmax(), "config"]
+    default = next(spec.classifier for spec in specs if str(spec) == best_config)
+    routers = {}
+    for spec in specs:
+        progress(f"Đang chọn ngưỡng và huấn luyện {MODEL_NAMES[spec.classifier]}")
+        threshold, val_curve, summary = select_threshold(spec, splits, routing_map)
+        router = train_final(spec, splits, routing_map, threshold)
+        routers[spec.classifier] = router
+        if spec.classifier == default:
+            test_report = evaluate_on_test(router, splits, routing_map)
+            default_curve = test_report["curve"]
+            if refresh_reports:
+                router.save(MODEL_PATH)
+                save_reports(comparison, grid, val_curve, test_report, threshold, summary, splits)
+                log_summary(comparison, test_report)
+    return DemoBundle(routers, default, comparison, grid, default_curve)
 
-    router = train_final(best_spec, splits, routing_map, threshold)
-    router.save(MODEL_PATH)
-    log.info("Đã lưu mô hình: %s", MODEL_PATH)
 
-    test_report = evaluate_on_test(router, splits, routing_map)
-    save_reports(comparison, grid, val_curve, test_report, threshold, summary, splits)
-    log_summary(comparison, test_report)
+def main() -> None:
+    load_or_train(log.info, refresh_reports=True)
 
 
 if __name__ == "__main__":

@@ -13,8 +13,8 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy được mà không cần cài gói
 
-from banking_router.config import REPORT_DIR
-from banking_router.routing import Action, Decision, IntentRouter
+from banking_router.demo import MODEL_NAMES, DemoBundle, load_or_train
+from banking_router.routing import Action, Decision
 
 EXAMPLES = {
     "Câu rõ nghĩa": "I lost my card",
@@ -24,14 +24,13 @@ EXAMPLES = {
 }
 
 
-@st.cache_resource
-def load_router() -> IntentRouter:
-    return IntentRouter.load()
-
-
-@st.cache_data
-def load_test_curve() -> pd.DataFrame:
-    return pd.read_csv(REPORT_DIR / "threshold_curve_test.csv")
+@st.cache_resource(show_spinner="Đang kiểm tra kết quả huấn luyện…")
+def load_bundle() -> DemoBundle:
+    status = st.empty()
+    try:
+        return load_or_train(status.info)
+    finally:
+        status.empty()
 
 
 def candidates_chart(decision: Decision) -> alt.LayerChart:
@@ -63,24 +62,6 @@ def candidates_chart(decision: Decision) -> alt.LayerChart:
     return (bars + rule).properties(height=150)
 
 
-def rate_chart(curve: pd.DataFrame, column: str, title: str, threshold: float) -> alt.LayerChart:
-    line = (
-        alt.Chart(curve)
-        .mark_line()
-        .encode(
-            x=alt.X("threshold:Q", title="Ngưỡng tin cậy"),
-            y=alt.Y(f"{column}:Q", title=title, axis=alt.Axis(format="%")),
-            tooltip=[alt.Tooltip("threshold:Q"), alt.Tooltip(f"{column}:Q", format=".1%")],
-        )
-    )
-    rule = (
-        alt.Chart(pd.DataFrame({"threshold": [threshold]}))
-        .mark_rule(color="red", strokeDash=[4, 3])
-        .encode(x="threshold:Q")
-    )
-    return (line + rule).properties(height=220)
-
-
 def set_query(text: str) -> None:
     st.session_state["query"] = text
 
@@ -102,39 +83,46 @@ def render_decision(decision: Decision) -> None:
     st.info(f"**Hệ thống:** Bạn có thể nói rõ hơn không? Có phải bạn muốn:\n\n{options}")
 
 
-def render_threshold_section(threshold: float) -> None:
-    curve = load_test_curve()
-    row = curve.iloc[(curve["threshold"] - threshold).abs().argmin()]
-    always = curve.iloc[0]
-    st.subheader("Ảnh hưởng của ngưỡng trên tập test (3.080 câu)")
-    col_mis, col_ask = st.columns(2)
-    col_mis.metric(
-        "Tỷ lệ chuyển sai",
-        f"{row.misroute_rate:.2%}",
-        delta=f"{(row.misroute_rate - always.misroute_rate) * 100:+.2f} điểm % so với luôn chuyển",
-        delta_color="inverse",
-    )
-    col_ask.metric(
-        "Tỷ lệ hỏi lại",
-        f"{row.clarify_rate:.1%}",
-        delta=f"{int(row.n_clarify)} khách cần làm rõ",
-        delta_color="off",
-    )
-    col_mis.altair_chart(
-        rate_chart(curve, "misroute_rate", "Chuyển sai", threshold), width="stretch"
-    )
-    col_ask.altair_chart(rate_chart(curve, "clarify_rate", "Hỏi lại", threshold), width="stretch")
-
-
 def main() -> None:
     st.set_page_config(page_title="Điều phối yêu cầu ngân hàng", layout="wide")
-    router = load_router()
 
     st.title("Điều phối yêu cầu khách hàng đến trợ lý ngân hàng")
+    try:
+        bundle = load_bundle()
+    except Exception as error:
+        st.error(f"Không chuẩn bị được demo: {error}")
+        if st.button("Thử lại"):
+            st.rerun()
+        return
+
+    st.subheader("Kết quả thực nghiệm")
+    columns = {
+        "experiment": "Phép thử",
+        "config": "Cấu hình",
+        "val_accuracy": "Accuracy (val)",
+        "val_macro_f1": "Macro-F1 (val)",
+        "test_accuracy": "Accuracy (test)",
+        "test_macro_f1": "Macro-F1 (test)",
+        "latency_ms": "ms/câu",
+        "accuracy": "Accuracy (val)",
+        "macro_f1": "Macro-F1 (val)",
+    }
+    st.caption("Cấu hình tốt nhất của từng phép thử trước khi hiệu chỉnh xác suất")
+    st.dataframe(bundle.comparison.rename(columns=columns), hide_index=True)
+    with st.expander("Tất cả cấu hình trên validation"):
+        st.dataframe(bundle.grid.rename(columns=columns), hide_index=True)
+
+    keys = list(bundle.routers)
+    selected = st.sidebar.selectbox(
+        "Mô hình", keys, index=keys.index(bundle.default_model), format_func=MODEL_NAMES.get
+    )
+    router = bundle.routers[selected]
     st.caption(f"Mô hình: {router.metadata['config']} · dữ liệu BANKING77 (77 ý định, 8 trợ lý)")
 
     with st.sidebar:
-        threshold = st.slider("Ngưỡng tin cậy", 0.0, 0.99, float(router.threshold), 0.01)
+        threshold = st.slider(
+            "Ngưỡng tin cậy", 0.0, 0.99, float(router.threshold), 0.01, key=f"threshold_{selected}"
+        )
         st.caption(f"Ngưỡng chọn trên validation: {router.threshold:.2f}")
         st.markdown("**Câu mẫu**")
         for label, text in EXAMPLES.items():
@@ -149,8 +137,6 @@ def main() -> None:
         with col_decision:
             st.markdown("**Quyết định điều phối**")
             render_decision(decision)
-
-    render_threshold_section(threshold)
 
 
 main()
