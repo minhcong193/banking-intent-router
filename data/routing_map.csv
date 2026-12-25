@@ -1,0 +1,78 @@
+intent,intent_vi,agent,agent_vi
+activate_my_card,Kích hoạt thẻ,card,Thẻ
+apple_pay_or_google_pay,Nạp tiền qua Apple Pay / Google Pay,top_up,Nạp tiền
+card_about_to_expire,Thẻ sắp hết hạn,card,Thẻ
+card_acceptance,Nơi chấp nhận thẻ,card,Thẻ
+card_arrival,Chưa nhận được thẻ,card,Thẻ
+card_delivery_estimate,Thời gian giao thẻ,card,Thẻ
+card_linking,Liên kết thẻ với ứng dụng,card,Thẻ
+card_not_working,Thẻ không hoạt động,card,Thẻ
+card_swallowed,ATM nuốt thẻ,card,Thẻ
+change_pin,Đổi mã PIN,card,Thẻ
+compromised_card,Thẻ bị lộ thông tin,card,Thẻ
+contactless_not_working,Thanh toán không chạm không hoạt động,card,Thẻ
+disposable_card_limits,Hạn mức thẻ dùng một lần,card,Thẻ
+get_disposable_virtual_card,Lấy thẻ ảo dùng một lần,card,Thẻ
+get_physical_card,Nhận thẻ vật lý,card,Thẻ
+getting_spare_card,Làm thêm thẻ phụ,card,Thẻ
+getting_virtual_card,Làm thẻ ảo,card,Thẻ
+lost_or_stolen_card,Báo mất hoặc bị trộm thẻ,card,Thẻ
+order_physical_card,Đặt thẻ vật lý,card,Thẻ
+pin_blocked,Mã PIN bị khoá,card,Thẻ
+virtual_card_not_working,Thẻ ảo không hoạt động,card,Thẻ
+visa_or_mastercard,Chọn Visa hay Mastercard,card,Thẻ
+card_payment_fee_charged,Bị tính phí thanh toán thẻ,payment,Thanh toán
+card_payment_not_recognised,Giao dịch thẻ không nhận ra,payment,Thanh toán
+card_payment_wrong_exchange_rate,Sai tỷ giá khi thanh toán thẻ,payment,Thanh toán
+declined_card_payment,Thanh toán thẻ bị từ chối,payment,Thanh toán
+direct_debit_payment_not_recognised,Khoản ghi nợ trực tiếp không nhận ra,payment,Thanh toán
+extra_charge_on_statement,Khoản phí lạ trên sao kê,payment,Thanh toán
+pending_card_payment,Thanh toán thẻ đang chờ xử lý,payment,Thanh toán
+reverted_card_payment?,Thanh toán thẻ bị hoàn lại,payment,Thanh toán
+transaction_charged_twice,Giao dịch bị trừ tiền hai lần,payment,Thanh toán
+balance_not_updated_after_bank_transfer,Số dư chưa cập nhật sau chuyển khoản,transfer,Chuyển tiền
+beneficiary_not_allowed,Không chuyển được cho người nhận,transfer,Chuyển tiền
+cancel_transfer,Huỷ lệnh chuyển tiền,transfer,Chuyển tiền
+declined_transfer,Chuyển tiền bị từ chối,transfer,Chuyển tiền
+failed_transfer,Chuyển tiền thất bại,transfer,Chuyển tiền
+pending_transfer,Chuyển tiền đang chờ xử lý,transfer,Chuyển tiền
+receiving_money,Nhận tiền vào tài khoản,transfer,Chuyển tiền
+transfer_fee_charged,Bị tính phí chuyển tiền,transfer,Chuyển tiền
+transfer_not_received_by_recipient,Người nhận chưa nhận được tiền,transfer,Chuyển tiền
+transfer_timing,Thời gian chuyển tiền,transfer,Chuyển tiền
+Refund_not_showing_up,Chưa nhận được tiền hoàn,refund,Hoàn tiền
+request_refund,Yêu cầu hoàn tiền,refund,Hoàn tiền
+automatic_top_up,Nạp tiền tự động,top_up,Nạp tiền
+balance_not_updated_after_cheque_or_cash_deposit,Số dư chưa cập nhật sau khi nộp séc hoặc tiền mặt,top_up,Nạp tiền
+pending_top_up,Nạp tiền đang chờ xử lý,top_up,Nạp tiền
+supported_cards_and_currencies,Thẻ và loại tiền được dùng để nạp,top_up,Nạp tiền
+top_up_by_bank_transfer_charge,Phí nạp tiền qua chuyển khoản,top_up,Nạp tiền
+top_up_by_card_charge,Phí nạp tiền bằng thẻ,top_up,Nạp tiền
+top_up_by_cash_or_cheque,Nạp tiền bằng tiền mặt hoặc séc,top_up,Nạp tiền
+top_up_failed,Nạp tiền thất bại,top_up,Nạp tiền
+top_up_limits,Hạn mức nạp tiền,top_up,Nạp tiền
+top_up_reverted,Khoản nạp bị hoàn lại,top_up,Nạp tiền
+topping_up_by_card,Nạp tiền bằng thẻ,top_up,Nạp tiền
+transfer_into_account,Nạp tiền qua chuyển khoản,top_up,Nạp tiền
+verify_top_up,Xác minh khoản nạp,top_up,Nạp tiền
+atm_support,Hỗ trợ ATM,cash,Rút tiền mặt
+cash_withdrawal_charge,Phí rút tiền mặt,cash,Rút tiền mặt
+cash_withdrawal_not_recognised,Giao dịch rút tiền không nhận ra,cash,Rút tiền mặt
+declined_cash_withdrawal,Rút tiền bị từ chối,cash,Rút tiền mặt
+pending_cash_withdrawal,Rút tiền đang chờ xử lý,cash,Rút tiền mặt
+wrong_amount_of_cash_received,Nhận sai số tiền mặt,cash,Rút tiền mặt
+wrong_exchange_rate_for_cash_withdrawal,Sai tỷ giá khi rút tiền mặt,cash,Rút tiền mặt
+exchange_charge,Phí đổi ngoại tệ,exchange,Ngoại tệ
+exchange_rate,Tỷ giá hối đoái,exchange,Ngoại tệ
+exchange_via_app,Đổi ngoại tệ trên ứng dụng,exchange,Ngoại tệ
+fiat_currency_support,Loại tiền tệ được hỗ trợ,exchange,Ngoại tệ
+age_limit,Giới hạn độ tuổi mở tài khoản,account,Tài khoản
+country_support,Quốc gia được hỗ trợ,account,Tài khoản
+edit_personal_details,Sửa thông tin cá nhân,account,Tài khoản
+lost_or_stolen_phone,Mất hoặc bị trộm điện thoại,account,Tài khoản
+passcode_forgotten,Quên mật mã ứng dụng,account,Tài khoản
+terminate_account,Đóng tài khoản,account,Tài khoản
+unable_to_verify_identity,Không xác minh được danh tính,account,Tài khoản
+verify_my_identity,Xác minh danh tính,account,Tài khoản
+verify_source_of_funds,Xác minh nguồn tiền,account,Tài khoản
+why_verify_identity,Lý do phải xác minh danh tính,account,Tài khoản

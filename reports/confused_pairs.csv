@@ -1,0 +1,11 @@
+true_intent,true_intent_vi,pred_intent,pred_intent_vi,count
+balance_not_updated_after_bank_transfer,Số dư chưa cập nhật sau chuyển khoản,pending_transfer,Chuyển tiền đang chờ xử lý,4
+fiat_currency_support,Loại tiền tệ được hỗ trợ,exchange_via_app,Đổi ngoại tệ trên ứng dụng,4
+fiat_currency_support,Loại tiền tệ được hỗ trợ,supported_cards_and_currencies,Thẻ và loại tiền được dùng để nạp,4
+pending_top_up,Nạp tiền đang chờ xử lý,top_up_failed,Nạp tiền thất bại,4
+pending_transfer,Chuyển tiền đang chờ xử lý,balance_not_updated_after_bank_transfer,Số dư chưa cập nhật sau chuyển khoản,4
+virtual_card_not_working,Thẻ ảo không hoạt động,get_disposable_virtual_card,Lấy thẻ ảo dùng một lần,4
+why_verify_identity,Lý do phải xác minh danh tính,unable_to_verify_identity,Không xác minh được danh tính,4
+why_verify_identity,Lý do phải xác minh danh tính,verify_my_identity,Xác minh danh tính,4
+balance_not_updated_after_bank_transfer,Số dư chưa cập nhật sau chuyển khoản,transfer_not_received_by_recipient,Người nhận chưa nhận được tiền,3
+card_arrival,Chưa nhận được thẻ,card_delivery_estimate,Thời gian giao thẻ,3

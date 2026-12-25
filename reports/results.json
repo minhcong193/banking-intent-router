@@ -1,0 +1,61 @@
+{
+  "data": {
+    "train": 8502,
+    "val": 1501,
+    "test": 3080
+  },
+  "settings": {
+    "seed": 42,
+    "val_size": 0.15,
+    "target_misroute": 0.02
+  },
+  "threshold": 0.48,
+  "validation": {
+    "calibrated_val": {
+      "accuracy": 0.8960692871419054,
+      "macro_f1": 0.8957264579798206
+    },
+    "always_route_val": {
+      "threshold": 0.0,
+      "n_total": 1501,
+      "n_routed": 1501,
+      "n_misrouted": 69,
+      "n_clarify": 0,
+      "misroute_rate": 0.04596935376415723,
+      "clarify_rate": 0.0
+    },
+    "chosen_val": {
+      "threshold": 0.48,
+      "n_total": 1501,
+      "n_routed": 1331,
+      "n_misrouted": 26,
+      "n_clarify": 170,
+      "misroute_rate": 0.019534184823441023,
+      "clarify_rate": 0.11325782811459027
+    }
+  },
+  "test": {
+    "intent": {
+      "accuracy": 0.9012987012987013,
+      "macro_f1": 0.9014075336624977
+    },
+    "always_route": {
+      "threshold": 0.0,
+      "n_total": 3080,
+      "n_routed": 3080,
+      "n_misrouted": 114,
+      "n_clarify": 0,
+      "misroute_rate": 0.03701298701298701,
+      "clarify_rate": 0.0
+    },
+    "chosen": {
+      "threshold": 0.48,
+      "n_total": 3080,
+      "n_routed": 2760,
+      "n_misrouted": 37,
+      "n_clarify": 320,
+      "misroute_rate": 0.013405797101449275,
+      "clarify_rate": 0.1038961038961039
+    }
+  }
+}

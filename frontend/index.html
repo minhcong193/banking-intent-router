@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Điều phối yêu cầu khách hàng · Demo IT3190</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Điều phối yêu cầu khách hàng đến trợ lý ngân hàng</h1>
+    <span id="api-status" class="status">Đang kết nối backend…</span>
+  </header>
+
+  <main>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Câu hỏi của khách hàng</h2>
+        <form id="ask-form" class="ask">
+          <input id="query" name="query" type="text" maxlength="500" autocomplete="off"
+                 placeholder="Nhập câu tiếng Anh, ví dụ: I lost my card" required>
+          <button type="submit">Gửi</button>
+        </form>
+        <div id="examples" class="chips" aria-label="Câu mẫu"></div>
+        <ol id="chat" class="chat" aria-live="polite"></ol>
+      </div>
+
+      <div class="panel">
+        <h2>Ba ý định có điểm cao nhất</h2>
+        <div id="decision" class="decision empty">Gửi một câu hỏi để xem quyết định điều phối.</div>
+        <div id="candidates" class="bars"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="threshold-head">
+        <h2>Ảnh hưởng của ngưỡng trên tập test</h2>
+        <label class="slider">
+          Ngưỡng tin cậy <output id="threshold-value">0,48</output>
+          <input id="threshold" type="range" min="0" max="0.99" step="0.01" value="0.48">
+        </label>
+        <button id="reset-threshold" type="button" class="ghost">Về ngưỡng đã chọn</button>
+      </div>
+      <div class="metrics">
+        <div class="metric"><span>Tỷ lệ chuyển sai</span><b id="m-misroute">–</b><small id="m-misroute-delta"></small></div>
+        <div class="metric"><span>Tỷ lệ hỏi lại</span><b id="m-clarify">–</b><small id="m-clarify-delta"></small></div>
+      </div>
+      <div class="charts">
+        <figure><figcaption>Tỷ lệ chuyển sai theo ngưỡng</figcaption><svg id="chart-misroute" viewBox="0 0 520 240" role="img" aria-label="Tỷ lệ chuyển sai theo ngưỡng"></svg></figure>
+        <figure><figcaption>Tỷ lệ hỏi lại theo ngưỡng</figcaption><svg id="chart-clarify" viewBox="0 0 520 240" role="img" aria-label="Tỷ lệ hỏi lại theo ngưỡng"></svg></figure>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Nhật ký điều phối</h2>
+      <table class="log">
+        <thead><tr><th>Giờ</th><th>Câu hỏi</th><th>Quyết định</th><th>Ý định cao nhất</th><th>Độ tin cậy</th><th>Ngưỡng</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <img src="assets/hust-logo.png" alt="Đại học Bách khoa Hà Nội" height="48">
+    <span>Demo bài tập lớn IT3190 · Trợ lý chỉ mô phỏng bước tiếp nhận, không thực hiện giao dịch ngân hàng.</span>
+  </footer>
+</body>
+</html>

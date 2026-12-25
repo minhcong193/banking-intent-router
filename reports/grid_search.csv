@@ -1,0 +1,23 @@
+experiment,config,accuracy,macro_f1
+E1 Naive Bayes,"naive_bayes(alpha=0.03) | từ đơn, bỏ từ dừng",0.8154563624250499,0.8079210699449184
+E1 Naive Bayes,"naive_bayes(alpha=0.1) | từ đơn, bỏ từ dừng",0.8201199200532978,0.8106726183233267
+E1 Naive Bayes,"naive_bayes(alpha=0.3) | từ đơn, bỏ từ dừng",0.8067954696868754,0.7908984424784772
+E1 Naive Bayes,"naive_bayes(alpha=1.0) | từ đơn, bỏ từ dừng",0.7841439040639574,0.7546283939238217
+E1 Naive Bayes,"naive_bayes(alpha=0.03) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8294470353097935,0.821994174380375
+E1 Naive Bayes,"naive_bayes(alpha=0.1) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8241172551632245,0.8169809306549535
+E1 Naive Bayes,"naive_bayes(alpha=0.3) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8147901399067289,0.8028993296572204
+E1 Naive Bayes,"naive_bayes(alpha=1.0) | từ đơn + cụm 2 từ, bỏ từ dừng",0.7888074616922052,0.7592430371234129
+E2 SVM từ đơn,"linear_svm(C=0.3) | từ đơn, bỏ từ dừng",0.8461025982678214,0.8409641848403707
+E2 SVM từ đơn,"linear_svm(C=1.0) | từ đơn, bỏ từ dừng",0.8647568287808128,0.8623218731716533
+E2 SVM từ đơn,"linear_svm(C=3.0) | từ đơn, bỏ từ dừng",0.8567621585609594,0.8528670640979881
+E2 SVM từ đơn,"linear_svm(C=0.3) | từ đơn, giữ từ dừng",0.8880746169220519,0.8863206337581906
+E2 SVM từ đơn,"linear_svm(C=1.0) | từ đơn, giữ từ dừng",0.8967355096602265,0.8943640033466191
+E2 SVM từ đơn,"linear_svm(C=3.0) | từ đơn, giữ từ dừng",0.8874083944037309,0.886582836580319
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=0.3) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8481012658227848,0.8393359321361711
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=1.0) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8574283810792804,0.8539623352949898
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=3.0) | từ đơn + cụm 2 từ, bỏ từ dừng",0.8540972684876749,0.8497151791071522
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=0.3) | từ đơn + cụm 2 từ, giữ từ dừng",0.8834110592938041,0.882981655731917
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=1.0) | từ đơn + cụm 2 từ, giữ từ dừng",0.8914057295136576,0.8927767929262925
+E2 SVM từ đơn + cụm 2 từ,"linear_svm(C=3.0) | từ đơn + cụm 2 từ, giữ từ dừng",0.8860759493670886,0.88629749315503
+E3 Random Forest,"random_forest() | từ đơn, giữ từ dừng",0.8587608261159227,0.8587650920480545
+E3 MLP,"mlp() | từ đơn, giữ từ dừng",0.8907395069953364,0.8899212981172892
